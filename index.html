@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AR Spatial Tracking Demo</title>
+    <link rel="stylesheet" href="style.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+</head>
+<body>
+    <div id="loading">INITIALIZING NEURAL ENGINE...</div>
+    
+    <div id="ui">
+        <div id="status">SYSTEM STATUS: <span style="color: #ffaa00;">BOOTING</span></div>
+        <div id="coords">X: 0.00 | Y: 0.00 | Z: 0.00</div>
+    </div>
+
+    <video id="video" autoplay playsinline></video>
+    <canvas id="overlay"></canvas>
+    <div id="scene-container"></div>
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>

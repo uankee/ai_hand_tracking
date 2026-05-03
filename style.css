@@ -1,0 +1,66 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    overflow: hidden;
+    background-color: #000;
+    font-family: monospace;
+    color: #00ffff;
+}
+
+#video, #overlay, #scene-container {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+}
+
+#video {
+    object-fit: cover;
+    transform: scaleX(-1); 
+}
+
+#overlay {
+    pointer-events: none;
+    z-index: 5;
+    transform: scaleX(-1); 
+}
+
+#scene-container {
+    pointer-events: none;
+    z-index: 10;
+}
+
+#ui {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    z-index: 20;
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.8);
+    background: rgba(0, 0, 0, 0.5);
+    padding: 10px;
+    border: 1px solid #00ffff;
+}
+
+#loading {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 1.5rem;
+    z-index: 30;
+    background: rgba(0, 0, 0, 0.8);
+    padding: 20px 40px;
+    border: 1px solid #00ffff;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 0.5; }
+    50% { opacity: 1; text-shadow: 0 0 10px #00ffff; }
+    100% { opacity: 0.5; }
+}
