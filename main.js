@@ -7,13 +7,35 @@ const container = document.getElementById('scene-container');
 const coordsUI = document.getElementById('coords');
 const statusUI = document.getElementById('status');
 const loadingUI = document.getElementById('loading');
+const figureUI = document.getElementById('figure');
+const figureColorUI = document.getElementById('figure-color');
 
+const figures = [
+    { name: 'CUBE', geometry: () => new THREE.BoxGeometry(1, 1, 1) },
+    { name: 'SPHERE', geometry: () => new THREE.SphereGeometry(0.72, 32, 24) },
+    { name: 'PYRAMID', geometry: () => new THREE.ConeGeometry(0.8, 1.2, 4) },
+    { name: 'TORUS', geometry: () => new THREE.TorusGeometry(0.5, 0.18, 16, 48) }
+];
+
+const colors = [
+    { name: 'BLUE', value: 0x0055ff, edge: 0x00ffff },
+    { name: 'GREEN', value: 0x00ff66, edge: 0xccffcc },
+    { name: 'MAGENTA', value: 0xff00cc, edge: 0xffccff },
+    { name: 'GOLD', value: 0xffaa00, edge: 0xffff99 }
+];
 
 
 const state = {
     targetPos: new THREE.Vector3(0, 0, 0),
     targetScale: 1,
-    initialized: false
+    initialized: false,
+    figureIndex: 0,
+    colorIndex: 0,
+    previousOpenness: null,
+    lastFigureChange: 0,
+    neutralPalmSign: null,
+    palmWasFlipped: false,
+    lastColorChange: 0
 };
 
 
@@ -27,21 +49,64 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 container.appendChild(renderer.domElement);
 
 
-const grid = new THREE.GridHelper(20, 20, 0x00ffff, 0x004488);
-grid.position.y = -2;
-scene.add(grid);
-
-
-const geometry = new THREE.BoxGeometry(1, 1, 1);
-const material = new THREE.MeshBasicMaterial({ color: 0x0055ff, transparent: true, opacity: 0.3 });
+const geometry = figures[state.figureIndex].geometry();
+const material = new THREE.MeshBasicMaterial({
+    color: colors[state.colorIndex].value,
+    transparent: true,
+    opacity: 0.45
+});
 const cube = new THREE.Mesh(geometry, material);
 
 
 
 const edges = new THREE.EdgesGeometry(geometry);
-const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 2 }));
+const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: colors[state.colorIndex].edge, linewidth: 2 }));
 cube.add(line);
+
+const glowMaterial = new THREE.MeshBasicMaterial({
+    color: colors[state.colorIndex].value,
+    transparent: true,
+    opacity: 0.18,
+    blending: THREE.AdditiveBlending,
+    side: THREE.BackSide,
+    depthWrite: false
+});
+const glow = new THREE.Mesh(geometry.clone(), glowMaterial);
+glow.scale.set(1.18, 1.18, 1.18);
+cube.add(glow);
 scene.add(cube);
+
+function updateFigureUI() {
+    figureUI.textContent = `FIGURE: ${figures[state.figureIndex].name}`;
+    figureColorUI.textContent = `COLOR: ${colors[state.colorIndex].name}`;
+    figureColorUI.style.color = `#${colors[state.colorIndex].value.toString(16).padStart(6, '0')}`;
+}
+
+function setFigure(index) {
+    const nextGeometry = figures[index].geometry();
+
+    cube.geometry.dispose();
+    line.geometry.dispose();
+    glow.geometry.dispose();
+
+    cube.geometry = nextGeometry;
+    line.geometry = new THREE.EdgesGeometry(nextGeometry);
+    glow.geometry = nextGeometry.clone();
+
+    updateFigureUI();
+}
+
+function setColor(index) {
+    const color = colors[index];
+
+    material.color.setHex(color.value);
+    line.material.color.setHex(color.edge);
+    glowMaterial.color.setHex(color.value);
+
+    updateFigureUI();
+}
+
+updateFigureUI();
 
 
 
@@ -101,6 +166,46 @@ function onResults(results) {
 
         state.targetScale = Math.max(0.3, dist * 10);
         coordsUI.textContent = `X: ${state.targetPos.x.toFixed(2)} | Y: ${state.targetPos.y.toFixed(2)} | Z: ${(dist).toFixed(3)}`;
+
+        const now = performance.now();
+        const wrist = landmarks[0];
+        const palmSize = Math.hypot(landmarks[9].x - wrist.x, landmarks[9].y - wrist.y) || 0.001;
+        const fingerTips = [4, 8, 12, 16, 20];
+        const openness = fingerTips.reduce((sum, index) => {
+            const tip = landmarks[index];
+            return sum + Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+        }, 0) / fingerTips.length / palmSize;
+
+        if (
+            state.previousOpenness !== null &&
+            openness - state.previousOpenness > 0.15 && 
+            now - state.lastFigureChange > 900
+        ) {
+            state.figureIndex = (state.figureIndex + 1) % figures.length;
+            state.lastFigureChange = now;
+            setFigure(state.figureIndex);
+        }
+        state.previousOpenness = openness;
+
+        const indexBase = landmarks[5];
+        const pinkyBase = landmarks[17];
+        const palmCrossZ =
+            (indexBase.x - wrist.x) * (pinkyBase.y - wrist.y) -
+            (indexBase.y - wrist.y) * (pinkyBase.x - wrist.x);
+        const palmSign = Math.sign(palmCrossZ);
+
+        if (palmSign !== 0) {
+            if (state.neutralPalmSign === null) {
+                state.neutralPalmSign = palmSign;
+            } else if (palmSign !== state.neutralPalmSign) {
+                state.palmWasFlipped = true;
+            } else if (state.palmWasFlipped && now - state.lastColorChange > 900) {
+                state.colorIndex = (state.colorIndex + 1) % colors.length;
+                state.lastColorChange = now;
+                state.palmWasFlipped = false;
+                setColor(state.colorIndex);
+            }
+        }
 
     }
 
